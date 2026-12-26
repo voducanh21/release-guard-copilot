@@ -1,0 +1,8 @@
+{
+  "policy_version": "1.0.0",
+  "max_error_5xx_rate": 0.01,
+  "max_p95_latency_ms": 200.0,
+  "min_requests_for_triage": 5,
+  "recent_release_window_minutes": 120,
+  "max_telemetry_age_minutes": 60
+}
