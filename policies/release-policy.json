@@ -1,0 +1,36 @@
+{
+  "policy_version": "1.0.0",
+  "require_digest_match": true,
+  "max_evidence_age_hours": 24,
+  "max_clock_skew_minutes": 5,
+  "sbom": {
+    "required": true,
+    "allowed_formats": ["CycloneDX"],
+    "min_spec_version": "1.4",
+    "min_components": 1,
+    "require_purl": true
+  },
+  "vulnerability": {
+    "required": true,
+    "max_allowed": {
+      "CRITICAL": 0,
+      "HIGH": 0
+    },
+    "fail_on_unfixed_severities": ["CRITICAL", "HIGH"]
+  },
+  "provenance": {
+    "required": true,
+    "require_verified_signature": true,
+    "allowed_predicate_types": ["https://slsa.dev/provenance/v1"],
+    "allowed_source_repos": ["https://github.com/voducanh21/release-guard-copilot"],
+    "allowed_builder_ids": [
+      "https://github.com/actions/runner/github-hosted",
+      "https://github.com/actions/runner"
+    ]
+  },
+  "exceptions": {
+    "allow_critical": false,
+    "max_ttl_days": 30,
+    "entries": []
+  }
+}
