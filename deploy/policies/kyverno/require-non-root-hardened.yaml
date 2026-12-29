@@ -1,0 +1,44 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: require-non-root-hardened
+  annotations:
+    policies.kyverno.io/title: Require Hardened Non-Root Pod Security Context
+    policies.kyverno.io/category: Pod Security Standards (Restricted)
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: >-
+      Enforce non-root execution, read-only root filesystem, disabled privilege escalation,
+      dropped Linux capabilities, and RuntimeDefault seccomp profile in release-guard.
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: check-pod-and-container-hardening
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+              namespaces:
+                - release-guard
+      validate:
+        message: >-
+          Pods must disable service account token automount, run as non-root with
+          RuntimeDefault seccomp, use readOnlyRootFilesystem, disallow privilege escalation,
+          and drop ALL Linux capabilities.
+        pattern:
+          spec:
+            automountServiceAccountToken: false
+            securityContext:
+              runAsNonRoot: true
+              seccompProfile:
+                type: RuntimeDefault
+            containers:
+              - securityContext:
+                  runAsNonRoot: true
+                  allowPrivilegeEscalation: false
+                  readOnlyRootFilesystem: true
+                  capabilities:
+                    drop:
+                      - ALL

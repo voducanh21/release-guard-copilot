@@ -1,0 +1,36 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: require-image-digest
+  annotations:
+    policies.kyverno.io/title: Require Immutable Image Digests
+    policies.kyverno.io/category: Software Supply Chain Security
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: >-
+      Reject pods referencing mutable container tags without an immutable SHA-256 digest
+      (@sha256:...) in the release-guard namespace.
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: require-sha256-digest
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+              namespaces:
+                - release-guard
+      validate:
+        message: >-
+          All container images must use an immutable SHA-256 digest (image@sha256:<64-hex>);
+          mutable tags such as :latest or :v* are not allowed.
+        pattern:
+          spec:
+            =(initContainers):
+              - image: "*@sha256:?*"
+            =(ephemeralContainers):
+              - image: "*@sha256:?*"
+            containers:
+              - image: "*@sha256:?*"

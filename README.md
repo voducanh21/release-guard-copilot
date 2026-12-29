@@ -1,18 +1,19 @@
 # Release Guard Co-Pilot
 
-**Autonomous Release Guard & Incident Co-Pilot** — Milestone 1 (Secure Application Foundation), Milestone 2 (Supply-Chain Gates & Controlled Releases), and Milestone 3 (Evidence-Based AI Incident Co-Pilot).
+**Autonomous Release Guard & Incident Co-Pilot** — Milestone 1 (Secure Application Foundation), Milestone 2 (Supply-Chain Gates & Controlled Releases), Milestone 3 (Evidence-Based AI Incident Co-Pilot), and Milestone 4 (Production-Like Observability, Kubernetes & Policy-as-Code).
 
-This repository combines a hardened FastAPI sample service, a deterministic supply-chain release policy engine, an auditable controlled-release lifecycle CLI (`release-guard`), and a read-only evidence-grounded incident triage co-pilot with strict citation and human-approval guardrails.
+This repository combines a hardened FastAPI service with passive RED observability (`/metrics` + secret-safe JSON access logs), a deterministic supply-chain release policy engine, an auditable controlled-release CLI (`release-guard`), a read-only evidence-grounded incident triage co-pilot, a local Prometheus/Grafana stack, hardened Kubernetes canary manifests, and Kyverno admission policies.
 
 ---
 
 ## Project Overview
 
-Release Guard Co-Pilot is built incrementally across three milestones:
+Release Guard Co-Pilot is built incrementally across four milestones:
 
 1. **Milestone 1 — Secure Application Foundation (Complete)**: Hardened FastAPI service, deterministic tests, non-root container, least-privilege CI, Gitleaks, and Trivy scanning.
 2. **Milestone 2 — Supply-Chain Gates & Controlled Releases (Complete)**: CycloneDX SBOM validation, Trivy JSON vulnerability gating with time-bounded exception governance, immutable OCI digest identity, SLSA v1 build provenance verification via GitHub Artifact Attestations, deterministic release policy engine, and controlled-release lifecycle CLI.
-3. **Milestone 3 — Evidence-Based AI Incident Co-Pilot (Current)**: Read-only telemetry correlation against Milestone 2 release audit trails, secret/log sanitization, pluggable `TriageAdvisor` (offline deterministic default + optional opt-in HTTPS REST LLM), and fail-closed citation & rollback-target guardrails.
+3. **Milestone 3 — Evidence-Based AI Incident Co-Pilot (Complete)**: Read-only telemetry correlation against Milestone 2 release audit trails, secret/log sanitization, pluggable `TriageAdvisor` (offline deterministic default + optional opt-in HTTPS REST LLM), and fail-closed citation & rollback-target guardrails.
+4. **Milestone 4 — Production-Like Observability, Kubernetes & Policy-as-Code (Current)**: Secret-safe structured JSON request logging + stdlib Prometheus `/metrics`, pinned local Prometheus/Grafana Docker Compose stack, hardened Kustomize stable/canary Kubernetes manifests + NetworkPolicies + canary runbook (`scripts/canary-check.sh`), and Kyverno admission `ClusterPolicy` manifests.
 
 ---
 
@@ -37,7 +38,7 @@ FastAPI App (create_app)                       └── GitHub Attestations -> 
 ### Module Layout
 
 - `src/release_guard_copilot/config.py`: Immutable Pydantic `Settings` with fail-fast startup validation (`MAX_LATENCY_MS <= 5000`, `CHAOS_TOKEN` required whenever `CHAOS_ENABLED=true`, `SecretStr` masking).
-- `src/release_guard_copilot/schemas.py` & `app.py`: FastAPI application factory `create_app(settings=..., sleeper=...)` with `/healthz`, `/work`, and gated `/chaos`.
+- `src/release_guard_copilot/schemas.py`, `observability.py`, & `app.py`: FastAPI application factory `create_app(settings=..., sleeper=...)` with `/healthz`, `/metrics`, `/work`, gated `/chaos`, and secret-safe structured JSON access logging.
 - `src/release_guard_copilot/release/`:
   - `models.py`: Immutable domain models (`ArtifactRef`, `SbomSummary`, `VulnerabilityReport`, `ProvenanceSummary`, `PolicyException`, `ReleasePolicy`, `PolicyDecision`, `DecisionReason`).
   - `parsers.py`: Deterministic parsers for CycloneDX JSON, Trivy JSON, and SLSA v1 / `gh attestation verify` JSON.
@@ -52,7 +53,10 @@ FastAPI App (create_app)                       └── GitHub Attestations -> 
   - `probe.py`: Read-only HTTP probe helper producing `TelemetrySnapshot` JSON.
 - `src/release_guard_copilot/cli.py`: `release-guard` CLI (`evaluate`, `promote`, `rollback`, `inspect`, `triage`, `probe`).
 - `policies/release-policy.json` & `policies/slo-policy.json`: Default fail-closed release and SLO policies (see [docs/release-policy.md](docs/release-policy.md) and [docs/incident-copilot.md](docs/incident-copilot.md)).
-- `tests/`: Deterministic `pytest` suite (no external services required).
+- `deploy/observability/`: Pinned local Docker Compose stack (`app`, Prometheus `v3.17.0` with SLO `alerts.yml`, Grafana `12.0.0` with provisioned RED dashboard).
+- `deploy/k8s/base/` & `scripts/canary-check.sh`: Hardened Kustomize stable/canary Kubernetes manifests, default-deny `NetworkPolicy`, and read-only canary verification runbook.
+- `deploy/policies/kyverno/`: Kyverno `ClusterPolicy` admission controls (immutable `@sha256` digest, non-root hardened Pod security, and keyless Cosign verification template). See [docs/kubernetes-observability.md](docs/kubernetes-observability.md).
+- `tests/`: Deterministic offline `pytest` suite covering M1–M4 (no external services required).
 
 ### Configuration Environment Variables (FastAPI App)
 
@@ -299,6 +303,26 @@ Exit codes for `triage`: `0` = verified report (`TRIAGED` or `INSUFFICIENT_EVIDE
 
 ---
 
+## Observability Stack, Kubernetes & Kyverno (Milestone 4)
+
+See [docs/kubernetes-observability.md](docs/kubernetes-observability.md) for full details.
+
+```bash
+# Local Prometheus + Grafana RED observability stack (localhost-only ports)
+docker compose -f deploy/observability/docker-compose.yml up --build -d
+
+# Render hardened Kubernetes stable + canary manifests offline
+kubectl kustomize deploy/k8s/base
+
+# Run read-only canary SLO check against a local/port-forwarded endpoint
+CANARY_URL=http://127.0.0.1:8000 ./scripts/canary-check.sh
+
+# Scan Kubernetes and Docker Compose manifests with Trivy
+trivy config --severity HIGH,CRITICAL --exit-code 1 deploy/
+```
+
+---
+
 ## Security Scanning Commands
 
 CI runs Gitleaks and Trivy with **no suppressed findings** (`.github/workflows/security.yml`, `.github/workflows/ci.yml`, and `.github/workflows/release-gate.yml`). All third-party GitHub Actions are pinned to verified 40-character commit SHAs with least-privilege permissions.
@@ -348,9 +372,14 @@ docker run --rm -v "$(pwd):/repo:ro" -w /repo \
   - Immutable OCI digest artifact identity and SLSA v1 provenance verification (`actions/attest-build-provenance`).
   - Deterministic policy engine, append-only audit store, controlled-release state machine, and `release-guard` CLI.
   - Least-privilege `.github/workflows/release-gate.yml` workflow with separated build/attest and verify/promote jobs.
-- **Milestone 3 — Evidence-Based AI Incident Co-Pilot (Current)**
+- **Milestone 3 — Evidence-Based AI Incident Co-Pilot (Complete)**
   - Read-only telemetry correlation against Milestone 2 release audit trails (`correlator.py`).
   - Secret redaction and prompt-injection-resistant evidence framing (`sanitizer.py`).
   - Pluggable `TriageAdvisor` seam (`DeterministicRuleAdvisor` offline default + optional opt-in HTTPS `HttpLlmAdvisor`).
   - Fail-closed citation, verified rollback-digest, human-approval, abstention, and secret-leak guardrails (`guardrails.py`).
   - End-to-end `release-guard probe` and `release-guard triage` CLI commands.
+- **Milestone 4 — Production-Like Observability, Kubernetes & Policy-as-Code (Current)**
+  - Secret-safe structured JSON request logging (`X-Request-ID`) and stdlib Prometheus `GET /metrics` RED exposition (`observability.py`).
+  - Local pinned Prometheus + Grafana observability stack with SLO alerts and RED dashboard (`deploy/observability/`).
+  - Hardened Kustomize stable/canary Kubernetes manifests, default-deny `NetworkPolicy`, and read-only canary triage runbook (`deploy/k8s/base/`, `scripts/canary-check.sh`).
+  - Kyverno admission `ClusterPolicy` manifests for immutable digests, hardened non-root pods, and keyless Cosign verification template (`deploy/policies/kyverno/`).

@@ -1,0 +1,43 @@
+# Template policy for cluster-side keyless Cosign signature verification.
+# Starts in Audit mode until Cosign keyless OIDC signing is enabled in CI
+# and Kyverno is installed in the target cluster; switch validationFailureAction
+# to Enforce once cosign signatures are published alongside GHCR images.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: verify-release-guard-image-signature
+  annotations:
+    policies.kyverno.io/title: Verify Release Guard Cosign Keyless Signature (Template)
+    policies.kyverno.io/category: Software Supply Chain Security
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: >-
+      Template Kyverno policy verifying Sigstore keyless Cosign signatures produced by
+      GitHub Actions OIDC for ghcr.io/voducanh21/release-guard-copilot.
+spec:
+  validationFailureAction: Audit
+  background: false
+  webhookTimeoutSeconds: 15
+  failurePolicy: Fail
+  rules:
+    - name: verify-cosign-oidc-signature
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+              namespaces:
+                - release-guard
+      verifyImages:
+        - imageReferences:
+            - "ghcr.io/voducanh21/release-guard-copilot@sha256:*"
+          mutateDigest: false
+          verifyDigest: true
+          required: true
+          attestors:
+            - entries:
+                - keyless:
+                    issuer: "https://token.actions.githubusercontent.com"
+                    subjectRegExp: "^https://github\\.com/voducanh21/release-guard-copilot/\\.github/workflows/release-gate\\.yml@.*$"
+                    rekor:
+                      url: "https://rekor.sigstore.dev"

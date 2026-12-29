@@ -1,0 +1,37 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: release-guard-copilot
+  namespace: release-guard
+  labels:
+    app.kubernetes.io/name: release-guard-copilot
+    app.kubernetes.io/part-of: release-guard-copilot
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: release-guard-copilot
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: release-guard-copilot-canary
+  namespace: release-guard
+  labels:
+    app.kubernetes.io/name: release-guard-copilot
+    app.kubernetes.io/part-of: release-guard-copilot
+    release-guard.io/track: canary
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: release-guard-copilot
+    release-guard.io/track: canary
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP

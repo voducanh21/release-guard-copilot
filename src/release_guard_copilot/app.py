@@ -7,9 +7,14 @@ from collections.abc import Awaitable, Callable
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, status
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 
 from release_guard_copilot.config import HARD_MAX_LATENCY_MS, Settings
+from release_guard_copilot.observability import (
+    PROMETHEUS_CONTENT_TYPE,
+    MetricsCollector,
+    ObservabilityMiddleware,
+)
 from release_guard_copilot.schemas import (
     ChaosErrorResponse,
     ChaosMode,
@@ -53,6 +58,8 @@ def create_app(
         title=active_settings.app_name,
         version=active_settings.app_version,
     )
+    metrics = MetricsCollector()
+    application.add_middleware(ObservabilityMiddleware, metrics=metrics)
 
     def require_chaos_access(
         x_chaos_token: Annotated[str | None, Header(alias="X-Chaos-Token")] = None,
@@ -74,6 +81,13 @@ def create_app(
             status="ok",
             service=active_settings.app_name,
             version=active_settings.app_version,
+        )
+
+    @application.get("/metrics", include_in_schema=True)
+    async def prometheus_metrics() -> PlainTextResponse:
+        return PlainTextResponse(
+            content=metrics.render_prometheus(),
+            media_type=PROMETHEUS_CONTENT_TYPE,
         )
 
     @application.get("/work", response_model=WorkResponse)

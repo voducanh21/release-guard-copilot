@@ -5,6 +5,22 @@ For a complete file-by-file breakdown by milestone, see [docs/milestone-summary.
 
 ---
 
+## [0.4.0] — Milestone 4: Production-Like Observability, Kubernetes & Policy-as-Code (Unreleased)
+
+### Added
+- Secret-safe structured JSON HTTP access logging middleware (`X-Request-ID` propagation/generation) and stdlib Prometheus `GET /metrics` RED exposition (`src/release_guard_copilot/observability.py`) with zero new runtime dependencies.
+- Local pinned observability stack (`deploy/observability/docker-compose.yml`, `prometheus/prometheus.yml`, `prometheus/alerts.yml`, Grafana datasource/dashboard provisioning and `release-guard-red.json`).
+- Hardened Kustomize Kubernetes manifests (`deploy/k8s/base/`: `namespace.yaml`, `serviceaccount.yaml`, `deployment-stable.yaml`, `deployment-canary.yaml`, `service.yaml`, `networkpolicy.yaml`, `kustomization.yaml`) and read-only canary check runbook (`scripts/canary-check.sh`).
+- Kyverno admission `ClusterPolicy` manifests (`deploy/policies/kyverno/`: `require-image-digest.yaml`, `require-non-root-hardened.yaml`, `verify-image-signature-template.yaml`).
+- Offline tests for observability (`tests/test_observability.py`) and static manifest/policy validation (`tests/test_deploy_manifests.py`), plus Milestone 4 documentation (`docs/kubernetes-observability.md`, `docs/milestone-4-plan.md`, `docs/milestone-4-report.md`).
+
+### Changed
+- `src/release_guard_copilot/app.py`: Wired `ObservabilityMiddleware` and `GET /metrics` per app instance without affecting M1–M3 endpoints or chaos token protections.
+- `pyproject.toml` & `uv.lock`: Added `pyyaml` to dev dependencies only for offline YAML manifest validation in `pytest`.
+- `README.md`: Updated architecture, module layout, local observability/K8s/Kyverno commands, and roadmap.
+
+---
+
 ## [0.3.0] — Milestone 3: Evidence-Based AI Incident Co-Pilot (`13002d0`)
 
 ### Added

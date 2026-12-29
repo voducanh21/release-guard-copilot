@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: release-guard-copilot
+    orgId: 1
+    folder: Release Guard Co-Pilot
+    type: file
+    disableDeletion: true
+    editable: false
+    options:
+      path: /var/lib/grafana/dashboards
